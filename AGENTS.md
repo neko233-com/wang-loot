@@ -1,7 +1,7 @@
 # wang-loot agent guidance
 
 - Load [the repository skill](.agents/skills/wang-loot/SKILL.md) before changing or consuming this library. It contains exact API routing, known bounds, source pin and targeted validation.
-- Follow Wang canonical `const` / `var`, `@Test`, PascalCase names and exact import paths where the current compiler supports them.
+- Follow Wang canonical `const` / `var`, `@Test`, PascalCase names and exact import paths unconditionally; use exact case-sensitive filenames and aliases, no legacy fallback.
 - Prefer local incremental checks; reuse the configured shared dependency cache. Keep logs, temporary fixtures and generated build data out of commits. Do not assume authority to contact an external service or push unrelated files.
 - Update the skill when public APIs, failure semantics, dependencies, or verification commands change.
 
@@ -12,3 +12,5 @@
 - Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
 - `CWANG=1` is restricted to an explicitly selected user-supplied foreign C ABI, dynamic library or external provider. Current official adapters that still need a separately supplied archive may have explicitly selected `CWANG=1` transitional compatibility receipts only; this is not final/default acceptance. Keep exact pins and do not broaden runtime/platform claims.
 <!-- /wang-cwang-policy:v2 -->
+
+The Table owns its seed/state; use instance AddDrop/Roll/RollMany. Rng is a separate owning utility. A rejection draw from the nonzero MINSTD state range avoids modulo reduction bias; accepted positive total weight and count span are at most 2,147,483,646. This is deterministic game logic, not cryptographic or gambling certification. Zero weights are never chosen, counters saturate at Int64 max.

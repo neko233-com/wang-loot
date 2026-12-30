@@ -1,69 +1,69 @@
-import "../src/lib.wang" as loot;
+import "../src/Lib.wang" as Loot;
 
 @Test
-fn rng_is_deterministic_and_seeded(){
-    let a = loot.NewRng(42);
-    let b = loot.NewRng(42);
-    let a1 = loot.NextInt(a);
-    let a2 = loot.NextInt(a);
-    AssertEq(a1, loot.NextInt(b));
-    AssertEq(a2, loot.NextInt(b));
+fn RngIsDeterministicAndSeeded(){
+    const a = Loot.NewRng(42);
+    const b = Loot.NewRng(42);
+    const a1 = a.NextInt();
+    const a2 = a.NextInt();
+    AssertEq(a1, b.NextInt());
+    AssertEq(a2, b.NextInt());
     Assert(a1 > 0 && a1 < 2147483647);
     Assert(a1 != a2);
-    let z = loot.NewRng(0);
-    Assert(loot.NextInt(z) > 0);
+    const z = Loot.NewRng(0);
+    Assert(z.NextInt() > 0);
 }
 
 @Test
-fn add_drop_validates_inputs(){
-    let t = loot.NewTable();
-    Assert(loot.AddDrop(t, "gold", 10, 1, 5, 0));
-    Assert(!loot.AddDrop(t, "gold", 1, 1, 1, 0));
-    Assert(!loot.AddDrop(t, "", 1, 1, 1, 0));
-    Assert(!loot.AddDrop(t, "bad_w", -1, 1, 1, 0));
-    Assert(!loot.AddDrop(t, "bad_min", 1, 0, 1, 0));
-    Assert(!loot.AddDrop(t, "bad_max", 1, 5, 4, 0));
-    Assert(!loot.AddDrop(t, "bad_g", 1, 1, 1, -1));
-    AssertEq(loot.TotalWeight(t), 10);
-    AssertEq(loot.MissesFor(t, "gold"), 0);
-    AssertEq(loot.MissesFor(t, "missing"), -1);
+fn AddDropValidatesInputs(){
+    const t = Loot.NewTable();
+    Assert(t.AddDrop("gold", 10, 1, 5, 0));
+    Assert(!t.AddDrop("gold", 1, 1, 1, 0));
+    Assert(!t.AddDrop("", 1, 1, 1, 0));
+    Assert(!t.AddDrop("bad_w", -1, 1, 1, 0));
+    Assert(!t.AddDrop("bad_min", 1, 0, 1, 0));
+    Assert(!t.AddDrop("bad_max", 1, 5, 4, 0));
+    Assert(!t.AddDrop("bad_g", 1, 1, 1, -1));
+    AssertEq(t.TotalWeight(), 10);
+    AssertEq(t.MissesFor("gold"), 0);
+    AssertEq(t.MissesFor("missing"), -1);
 }
 
 @Test
-fn roll_respects_count_ranges_and_empty_table(){
-    let t = loot.NewTable();
-    let r = loot.NewRng(7);
-    let empty = loot.Roll(t, r);
+fn RollRespectsCountRangesAndEmptyTable(){
+    const t = Loot.NewSeededTable(7);
+
+    const empty = t.Roll();
     AssertEq(empty.Id, "");
     AssertEq(empty.Count, 0);
     Assert(!empty.Guaranteed);
     AssertEq(t.TotalRolls, 1);
-    loot.AddDrop(t, "gold", 5, 2, 4, 0);
+    t.AddDrop("gold", 5, 2, 4, 0);
     var i: int32 = 0;
     while (i < 200) {
-        let w = loot.Roll(t, r);
+        const w = t.Roll();
         AssertEq(w.Id, "gold");
         Assert(w.Count >= 2 && w.Count <= 4);
         Assert(!w.Guaranteed);
         i += 1;
     }
-    AssertEq(loot.MissesFor(t, "gold"), 0);
+    AssertEq(t.MissesFor("gold"), 0);
 }
 
 @Test
-fn same_seed_same_sequence_and_bounds(){
-    let t1 = loot.NewTable();
-    loot.AddDrop(t1, "common", 70, 1, 3, 0);
-    loot.AddDrop(t1, "rare", 25, 1, 1, 0);
-    loot.AddDrop(t1, "epic", 5, 1, 1, 0);
-    let t2 = loot.NewTable();
-    loot.AddDrop(t2, "common", 70, 1, 3, 0);
-    loot.AddDrop(t2, "rare", 25, 1, 1, 0);
-    loot.AddDrop(t2, "epic", 5, 1, 1, 0);
-    let r1 = loot.NewRng(12345);
-    let r2 = loot.NewRng(12345);
-    let a = loot.RollMany(t1, r1, 500);
-    let b = loot.RollMany(t2, r2, 500);
+fn SameSeedSameSequenceAndBounds(){
+    const t1 = Loot.NewSeededTable(12345);
+    t1.AddDrop("common", 70, 1, 3, 0);
+    t1.AddDrop("rare", 25, 1, 1, 0);
+    t1.AddDrop("epic", 5, 1, 1, 0);
+    const t2 = Loot.NewSeededTable(12345);
+    t2.AddDrop("common", 70, 1, 3, 0);
+    t2.AddDrop("rare", 25, 1, 1, 0);
+    t2.AddDrop("epic", 5, 1, 1, 0);
+
+
+    const a = t1.RollMany(500);
+    const b = t2.RollMany(500);
     AssertEq(a.Len(), 500);
     AssertEq(b.Len(), 500);
     var i: int32 = 0;
@@ -77,23 +77,23 @@ fn same_seed_same_sequence_and_bounds(){
 }
 
 @Test
-fn pity_triggers_guarantee_at_exact_interval(){
-    let t = loot.NewTable();
-    loot.AddDrop(t, "filler", 99, 1, 1, 0);
-    loot.AddDrop(t, "jackpot", 1, 1, 1, 10);
-    let r = loot.NewRng(99);
+fn PityTriggersGuaranteeAtExactInterval(){
+    const t = Loot.NewSeededTable(99);
+    t.AddDrop("filler", 99, 1, 1, 0);
+    t.AddDrop("jackpot", 1, 1, 1, 10);
+
     var hits: int32 = 0;
     var guaranteed: int32 = 0;
     var i: int32 = 0;
     while (i < 25) {
-        let w = loot.Roll(t, r);
+        const w = t.Roll();
         if (w.Id == "jackpot") {
             hits += 1;
             if (w.Guaranteed) { guaranteed += 1; }
-            AssertEq(loot.MissesFor(t, "jackpot"), 0);
+            AssertEq(t.MissesFor("jackpot"), 0);
         } else {
             AssertEq(w.Id, "filler");
-            Assert(loot.MissesFor(t, "jackpot") < 10);
+            Assert(t.MissesFor("jackpot") < 10);
         }
         i += 1;
     }
@@ -103,27 +103,48 @@ fn pity_triggers_guarantee_at_exact_interval(){
 }
 
 @Test
-fn zero_weight_drop_never_selected(){
-    let t = loot.NewTable();
-    loot.AddDrop(t, "ghost", 0, 1, 1, 0);
-    loot.AddDrop(t, "real", 1, 1, 1, 0);
-    let r = loot.NewRng(5);
-    let all = loot.RollMany(t, r, 100);
+fn ZeroWeightDropNeverSelected(){
+    const t = Loot.NewSeededTable(5);
+    t.AddDrop("ghost", 0, 1, 1, 0);
+    t.AddDrop("real", 1, 1, 1, 0);
+
+    const all = t.RollMany(100);
     var i: int32 = 0;
     while (i < all.Len()) {
         AssertEq(all.Get(i).Id, "real");
         i += 1;
     }
-    AssertEq(loot.MissesFor(t, "ghost"), 100);
+    AssertEq(t.MissesFor("ghost"), 100);
 }
 
 @Test
-fn all_zero_weights_returns_empty_reward(){
-    let t = loot.NewTable();
-    loot.AddDrop(t, "nothing", 0, 1, 1, 0);
-    let r = loot.NewRng(3);
-    let w = loot.Roll(t, r);
+fn AllZeroWeightsReturnsEmptyReward(){
+    const t = Loot.NewSeededTable(3);
+    t.AddDrop("nothing", 0, 1, 1, 0);
+
+    const w = t.Roll();
     AssertEq(w.Id, "");
     AssertEq(w.Count, 0);
     Assert(!w.Guaranteed);
+}
+
+@Test
+fn ExactWeightRangeCounterAndRetryBounds() {
+    const rng=Loot.NewRng(2147483647);
+    AssertEq(rng.State,1);
+    const t=Loot.NewSeededTable(77);
+    Assert(t.AddDrop("a",2147483645,1,1,0));
+    Assert(t.AddDrop("b",1,9223372036854775807,9223372036854775807,1));
+    AssertEq(t.TotalWeight(),2147483646);
+    Assert(!t.AddDrop("overflow",1,1,1,0));
+    Assert(!t.AddDrop("span",0,1,2147483647,0));
+    AssertEq(t.Drops.Len(),2);
+    t.TotalRolls=9223372036854775807;
+    t.Counters.Get(0).Misses=9223372036854775807;
+    const chosen=t.Roll();
+    AssertEq(chosen.Id,"b");
+    AssertEq(chosen.Count,9223372036854775807);
+    AssertEq(t.TotalRolls,9223372036854775807);
+    AssertEq(t.MissesFor("a"),9223372036854775807);
+    AssertEq(t.MissesFor("b"),0);
 }

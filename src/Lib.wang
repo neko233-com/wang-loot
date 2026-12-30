@@ -1,0 +1,169 @@
+// wang-loot — deterministic weighted loot tables with seeded RNG, count ranges and pity guarantees.
+
+pub class Rng {
+    State: int64;
+
+    pub fn NextInt() -> int64 {
+        self.State = AdvanceState(self.State);
+        return self.State;
+    }
+    pub fn NextFloat() -> float64 {
+        return (self.NextInt() as float64) / 2147483647.0;
+    }
+}
+
+pub class DropDef {
+    Id: string;
+    Weight: int64;
+    Min: int64;
+    Max: int64;
+    GuaranteeEvery: int64;
+}
+
+pub class PityCounter {
+    Id: string;
+    Misses: int64;
+}
+
+pub class Table {
+    Drops: List<DropDef>;
+    Counters: List<PityCounter>;
+    TotalRolls: int64;
+    RngState: int64;
+
+    fn Draw(bound:int64)->int64 {
+        Assert(bound > 0 && bound <= 2147483646);
+        const limit:int64 = 2147483646 - 2147483646 % bound;
+        while (true) {
+            self.RngState=AdvanceState(self.RngState);
+            const value:int64=self.RngState-1;
+            if (value < limit) { return value % bound; }
+        }
+        return 0;
+    }
+
+    fn FindDrop(id: string) -> int32 {
+        var i: int32 = 0;
+        while (i < self.Drops.Len()) {
+            if (self.Drops.Get(i).Id == id) { return i; }
+            i += 1;
+        }
+        return -1;
+    }
+
+    fn FindCounter(id: string) -> int32 {
+        var i: int32 = 0;
+        while (i < self.Counters.Len()) {
+            if (self.Counters.Get(i).Id == id) { return i; }
+            i += 1;
+        }
+        return -1;
+    }
+
+    pub fn AddDrop(id: string, weight: int64, min_count: int64, max_count: int64, guarantee_every: int64) -> bool {
+        if (id == "" || weight < 0 || min_count < 1 || max_count < min_count || guarantee_every < 0) { return false; }
+        if (self.FindDrop(id) >= 0) { return false; }
+        if (weight > 2147483646 - self.TotalWeight() || max_count-min_count+1 > 2147483646) { return false; }
+        self.Drops.Push(new DropDef { Id: id, Weight: weight, Min: min_count, Max: max_count, GuaranteeEvery: guarantee_every });
+        self.Counters.Push(new PityCounter { Id: id, Misses: 0 });
+        return true;
+    }
+
+    pub fn MissesFor(id: string) -> int64 {
+        const idx: int32 = self.FindCounter(id);
+        if (idx < 0) { return -1; }
+        return self.Counters.Get(idx).Misses;
+    }
+
+    pub fn TotalWeight() -> int64 {
+        var sum: int64 = 0;
+        var i: int32 = 0;
+        while (i < self.Drops.Len()) {
+            if (self.Drops.Get(i).Weight > 0) { sum += self.Drops.Get(i).Weight; }
+            i += 1;
+        }
+        return sum;
+    }
+
+    pub fn Roll() -> Reward {
+        if (self.TotalRolls < 9223372036854775807) { self.TotalRolls += 1; }
+        if (self.Drops.Len() == 0) { return new Reward { Id: "", Count: 0, Guaranteed: false }; }
+        // Guarantee check: first drop whose counter reaches GuaranteeEvery and has positive weighself.
+        var forced: int32 = -1;
+        var i: int32 = 0;
+        while (i < self.Drops.Len()) {
+            const d = self.Drops.Get(i);
+            const c = self.Counters.Get(i);
+            if (d.Weight > 0 && d.GuaranteeEvery > 0 && c.Misses >= d.GuaranteeEvery - 1) {
+                forced = i;
+                break;
+            }
+            i += 1;
+        }
+        const total: int64 = self.TotalWeight();
+        if (forced < 0 && total <= 0) { return new Reward { Id: "", Count: 0, Guaranteed: false }; }
+        var chosen: int32 = forced;
+        if (chosen < 0) {
+            const pick: int64 = self.Draw(total);
+            var acc: int64 = 0;
+            i = 0;
+            while (i < self.Drops.Len()) {
+                const d = self.Drops.Get(i);
+                if (d.Weight > 0) {
+                    acc += d.Weight;
+                    if (pick < acc) { chosen = i; break; }
+                }
+                i += 1;
+            }
+        }
+        if (chosen < 0) { return new Reward { Id: "", Count: 0, Guaranteed: false }; }
+        const d = self.Drops.Get(chosen);
+        const span: int64 = d.Max - d.Min + 1;
+        const count: int64 = d.Min + (self.Draw(span));
+        i = 0;
+        while (i < self.Drops.Len()) {
+            const c = self.Counters.Get(i);
+            if (i == chosen) { c.Misses = 0; } else if (c.Misses < 9223372036854775807) { c.Misses += 1; }
+            i += 1;
+        }
+        const wasForced: bool = forced >= 0;
+        return new Reward { Id: d.Id, Count: count, Guaranteed: wasForced };
+    }
+
+    pub fn RollMany(times: int64) -> List<Reward> {
+        Assert(times <= 2147483647);
+        const out: List<Reward> = List.New();
+        var i: int64 = 0;
+        while (i < times) {
+            out.Push(self.Roll());
+            i += 1;
+        }
+        return out;
+    }
+}
+
+pub class Reward {
+    Id: string;
+    Count: int64;
+    Guaranteed: bool;
+}
+
+fn NormalizedSeed(seed: int64) -> int64 {
+    if (seed <= 0) { return 1; }
+    const normalized:int64=seed % 2147483647;
+    if (normalized == 0) { return 1; }
+    return normalized;
+}
+
+fn AdvanceState(state:int64) -> int64 {
+    return (NormalizedSeed(state)*48271)%2147483647;
+}
+
+pub fn NewRng(seed: int64) -> Rng {
+    return new Rng { State:NormalizedSeed(seed) };
+}
+
+pub fn NewTable() -> Table { return NewSeededTable(1); }
+pub fn NewSeededTable(seed:int64) -> Table {
+    return new Table { Drops: List.New(), Counters: List.New(), TotalRolls: 0, RngState:NormalizedSeed(seed) };
+}

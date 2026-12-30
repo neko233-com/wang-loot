@@ -1,11 +1,11 @@
-import io;
-import "../src/Resources.wang" as res;
+import FileSystem;
+import "../src/Resources.wang" as Resources;
 
 @Test
-fn manifest_and_loot_validate(){
-    Assert(res.ValidateManifest(res.ManifestJson()).Ok);
-    Assert(res.ValidateManifest(io.read_all("src/resources/manifest.json")).Ok);
-    Assert(res.ValidateTable(io.read_all("src/resources/default-loot.json")).Ok);
-    Assert(!res.ValidateManifest("[]").Ok);
-    Assert(!res.ValidateTable("not json").Ok);
+fn ManifestAndLootValidate(){
+    Assert(Resources.ValidateManifest(Resources.ManifestJson()).Ok);
+    Assert(Resources.ValidateManifest(FileSystem.read_text("src/resources/manifest.json")).Ok);
+    Assert(Resources.ValidateTable(FileSystem.read_text("src/resources/default-Loot.json")).Ok);
+    Assert(!Resources.ValidateManifest("[]").Ok);
+    Assert(!Resources.ValidateTable("not json").Ok);
 }
